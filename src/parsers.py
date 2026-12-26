@@ -6,6 +6,7 @@ import re
 from email import policy
 from email.parser import BytesParser
 from email.utils import getaddresses
+from hashlib import sha256 as digest
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -92,6 +93,28 @@ def _message_text(part):
         yield body
 
 
+def _attachments(part):
+    """Describe attached files without opening them or extracting their contents."""
+    kind = part.get_content_maintype()
+    if kind == "multipart":
+        if part.is_multipart():
+            for child in part.iter_parts():
+                yield from _attachments(child)
+        return
+    name = part.get_filename()
+    if part.get_content_disposition() != "attachment" and kind != "message":
+        if kind == "image" or (part.get_content_type() in {"text/plain", "text/html"} and not name):
+            return
+    # An attached message has no single payload to hash, so it is listed by name only.
+    data = part.get_payload(decode=True)
+    yield {
+        "filename": name or "(unnamed)",
+        "content_type": part.get_content_type(),
+        "size": len(data) if data is not None else None,
+        "sha256": digest(data).hexdigest() if data else "",
+    }
+
+
 def _email(raw):
     message = BytesParser(policy=policy.default).parsebytes(raw)
     if not list(message.keys()):
@@ -113,11 +136,17 @@ def _email(raw):
         "spf": received_spf + [value for value in auth if re.search(r"\bspf\s*=", value, re.I)],
         "dkim": [value for value in auth if re.search(r"\bdkim\s*=", value, re.I)],
         "dkim_signatures": dkim,
+        "dmarc": [value for value in auth if re.search(r"\bdmarc\s*=", value, re.I)],
         "authentication_results": auth,
+        "attachments": list(_attachments(message)),
     }
     fragments = [str(value) for _, value in message.raw_items()]
     fragments.extend(_message_text(message))
-    return {"source": "email", "evidence": evidence, "iocs": _iocs(fragments)}
+    iocs = _iocs(fragments)
+    iocs["sha256"] = _unique(iocs["sha256"] + [
+        item["sha256"] for item in evidence["attachments"] if item["sha256"]
+    ])
+    return {"source": "email", "evidence": evidence, "iocs": iocs}
 
 
 FIELDS = (
