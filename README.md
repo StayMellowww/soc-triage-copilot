@@ -160,3 +160,7 @@ The evaluation checks original model drafts in local-only mode. It reports unexp
 - [AbuseIPDB Check API](https://docs.abuseipdb.com/#check-endpoint)
 - [OpenAI API quickstart](https://developers.openai.com/api/docs/quickstart) and [GPT-5 mini](https://developers.openai.com/api/docs/models/gpt-5-mini)
 - MITRE ATT&CK [Spearphishing Link](https://attack.mitre.org/techniques/T1566/002/), [PowerShell](https://attack.mitre.org/techniques/T1059/001/), and [Web Protocols](https://attack.mitre.org/techniques/T1071/001/)
+
+## License
+
+The code is available under the [MIT License](LICENSE). The MITRE ATT&CK® data in `data/attack_enterprise_index.json` is covered by [MITRE's own license](data/ATTACK-LICENSE.txt) instead.
